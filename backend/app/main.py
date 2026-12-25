@@ -1,50 +1,63 @@
 import logging
-from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse
+from pathlib import Path
+
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
+from postgrest.exceptions import APIError
+
+from app.auth import User
+from app.common import now
 from app.config import settings
-from app.routers import employees, attendance, leave, dashboard, recruitment, performance, finance, payroll
-from app.routers import assets
+from app.routers import (assets, attendance, dashboard, employees, finance, leave,
+                         payroll, performance, recruitment, training)
 
-# Configure Logging
-logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
+app = FastAPI(title="HRMS API", version="2.0.0")
+app.add_middleware(CORSMiddleware, allow_origins=settings.ALLOWED_ORIGINS,
+                   allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
+                   allow_headers=["Authorization", "Content-Type"])
 
-app = FastAPI(title="HRMS API", version="1.0.0")
 
-# Global Exception Handler
 @app.exception_handler(Exception)
-async def global_exception_handler(request: Request, exc: Exception):
-    logger.error(f"Global exception: {exc}", exc_info=True)
-    return JSONResponse(
-        status_code=500,
-        content={"message": "Internal Server Error", "detail": str(exc)},
-    )
-
-# CORS Middleware
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],  # Allow all origins for dev/fix
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
-
-app.include_router(employees.router)
-app.include_router(attendance.router)
-app.include_router(leave.router)
-app.include_router(dashboard.router)
-app.include_router(recruitment.router)
-app.include_router(performance.router)
-app.include_router(finance.router)
-app.include_router(payroll.router)
-app.include_router(assets.router)
+async def unexpected(request: Request, exc: Exception):
+    logger.error("Request failed: %s %s", request.method, type(exc).__name__)
+    return JSONResponse({"detail": "Unable to complete the request"}, status_code=500)
 
 
-@app.get("/")
-def read_root():
-    return {"message": "Welcome to HRMS API", "status": "active"}
+@app.exception_handler(APIError)
+async def database_error(request: Request, exc: APIError):
+    if exc.code in ("23505", "23503", "23P01"):
+        return JSONResponse({"detail": "A record already exists or is in use"}, status_code=409)
+    if exc.code in ("23502", "23514", "22P02"):
+        return JSONResponse({"detail": "Invalid record values"}, status_code=422)
+    return await unexpected(request, exc)
+
 
 @app.get("/health")
-def health_check():
+def health():
     return {"status": "healthy"}
+
+
+@app.get("/api/session")
+def session(user: User):
+    return {"admin": user.admin, "employee_id": user.employee_id, "today": now().date(),
+            "timezone": settings.HR_TIMEZONE}
+
+
+for module in (employees, attendance, leave, dashboard, recruitment, performance,
+               finance, payroll, assets, training):
+    app.include_router(module.router, prefix="/api")
+
+
+# Serve only the built bundle. Unknown API routes must never fall through to HTML.
+dist = Path(__file__).resolve().parents[2] / "frontend" / "dist"
+if (dist / "index.html").is_file():
+    app.mount("/assets", StaticFiles(directory=dist / "assets"))
+
+    @app.get("/{path:path}", include_in_schema=False)
+    def spa(path: str):
+        if path.split("/")[0] == "api":
+            raise HTTPException(404, "Route not found")
+        return FileResponse(dist / "index.html", headers={"Cache-Control": "no-cache"})

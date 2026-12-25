@@ -1,50 +1,17 @@
-import { createContext, useContext, useEffect, useState } from 'react';
-import { supabase } from '../api/supabase';
+import { useEffect, useState } from 'react'
+import { supabase } from '../api/supabase'
+import { Session } from './session'
 
-const AuthContext = createContext({});
-
-export const AuthProvider = ({ children }) => {
-    const [user, setUser] = useState(null);
-    const [loading, setLoading] = useState(true);
-
-    useEffect(() => {
-        // Check active sessions and sets the user
-        supabase.auth.getSession().then(({ data: { session } }) => {
-            setUser(session?.user ?? null);
-            if (session?.user) {
-                localStorage.setItem('user', JSON.stringify(session.user));
-            } else {
-                localStorage.removeItem('user');
-            }
-            setLoading(false);
-        });
-
-        // Listen for changes on auth state (logged in, signed out, etc.)
-        const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-            setUser(session?.user ?? null);
-            if (session?.user) {
-                localStorage.setItem('user', JSON.stringify(session.user));
-            } else {
-                localStorage.removeItem('user');
-            }
-            setLoading(false);
-        });
-
-        return () => subscription.unsubscribe();
-    }, []);
-
-    const value = {
-        signUp: (data) => supabase.auth.signUp(data),
-        signIn: (data) => supabase.auth.signInWithPassword(data),
-        signOut: () => supabase.auth.signOut(),
-        user,
-    };
-
-    return (
-        <AuthContext.Provider value={value}>
-            {!loading && children}
-        </AuthContext.Provider>
-    );
-};
-
-export const useAuth = () => useContext(AuthContext);
+export function AuthProvider({ children }) {
+  const [user, setUser] = useState(supabase ? undefined : null)
+  useEffect(() => {
+    localStorage.removeItem('user')
+    if (!supabase) return
+    const { data } = supabase.auth.onAuthStateChange((event, session) => {
+      setUser(session?.user ?? null)
+    })
+    return () => data.subscription.unsubscribe()
+  }, [])
+  if (user === undefined) return <div className="center" role="status">Loading workspace…</div>
+  return <Session.Provider value={{ user }}>{children}</Session.Provider>
+}

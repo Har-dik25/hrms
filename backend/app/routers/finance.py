@@ -1,29 +1,20 @@
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter
+
+from app.auth import User
+from app.common import first, scoped
 from app.db import supabase
 from app.models.finance import ExpenseCreate, ExpenseResponse
-from typing import List
-from fastapi.encoders import jsonable_encoder
 
 router = APIRouter(prefix="/finance", tags=["Finance"])
 
-@router.get("/expenses", response_model=List[dict])
-def get_expenses(employee_id: int = None):
-    try:
-        query = supabase.table("expenses").select("*")
-        if employee_id:
-            query = query.eq("employee_id", employee_id)
-        response = query.execute()
-        return response.data
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
 
-@router.post("/expenses", response_model=dict)
-def create_expense(expense: ExpenseCreate):
-    try:
-        data = jsonable_encoder(expense)
-        response = supabase.table("expenses").insert(data).execute()
-        if not response.data:
-            raise HTTPException(status_code=400, detail="Failed to create expense claim")
-        return response.data[0]
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+@router.get("/expenses", response_model=list[ExpenseResponse])
+def expenses(user: User, employee_id: int | None = None):
+    return scoped("expenses", user, employee_id).order("claim_date", desc=True).execute().data
+
+
+@router.post("/expenses", response_model=ExpenseResponse, status_code=201)
+def create(expense: ExpenseCreate, user: User):
+    user.scope(expense.employee_id)
+    data = expense.model_dump(mode="json")
+    return first(supabase.table("expenses").insert({**data, "status": "Pending"}).execute())

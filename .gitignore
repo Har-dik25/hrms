@@ -12,3 +12,5 @@ dist/
 schema_check_results.txt
 .local/
 .DS_Store
+test-results/
+playwright-report/

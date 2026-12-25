@@ -1,29 +1,27 @@
-from pydantic import BaseModel
-from typing import Optional
-from datetime import date
+from datetime import date, datetime
+from typing import Literal
+from uuid import UUID
+from pydantic import BaseModel, Field, PositiveInt
 
-class AssetBase(BaseModel):
-    name: str
-    category: str
-    serial_number: str
-    assigned_to: Optional[int] = None
-    status: str = "Available"
-    purchase_date: Optional[date] = None
+Category = Literal["Laptop", "Monitor", "Phone", "Accessory", "Furniture"]
+Status = Literal["Available", "Assigned", "Maintenance", "Retired"]
 
-class AssetCreate(AssetBase):
-    pass
 
 class AssetUpdate(BaseModel):
-    name: Optional[str] = None
-    category: Optional[str] = None
-    serial_number: Optional[str] = None
-    assigned_to: Optional[int] = None
-    status: Optional[str] = None
-    purchase_date: Optional[date] = None
+    name: str | None = None
+    category: Category | None = None
+    serial_number: str | None = None
+    assigned_to: PositiveInt | None = None
+    status: Status | None = None
+    purchase_date: date | None = None
 
-class AssetResponse(AssetBase):
-    id: int
-    created_at: str
 
-    class Config:
-        from_attributes = True
+class AssetCreate(AssetUpdate):
+    name: str = Field(min_length=1)
+    category: Category
+    status: Status = "Available"
+
+
+class AssetResponse(AssetCreate):
+    id: UUID | int
+    created_at: datetime

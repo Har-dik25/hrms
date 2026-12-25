@@ -1,56 +1,49 @@
-from fastapi import APIRouter, HTTPException, Depends
+from fastapi import APIRouter, HTTPException
+
+from app.auth import Admin, User
+from app.common import changes, first, scoped
 from app.db import supabase
-from app.models.employees import EmployeeCreate, EmployeeUpdate, EmployeeResponse
-from typing import List
+from app.models.employees import EmployeeCreate, EmployeeResponse, EmployeeUpdate, ProfileUpdate
 
 router = APIRouter(prefix="/employees", tags=["Employees"])
 
-@router.get("/", response_model=List[dict])
-def get_employees():
-    try:
-        response = supabase.table("employees").select("*").execute()
-        return response.data
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
 
-@router.post("/", response_model=dict)
-def create_employee(employee: EmployeeCreate):
-    try:
-        emp_data = employee.model_dump(exclude_unset=True)
-        response = supabase.table("employees").insert(emp_data).execute()
-        if not response.data:
-             raise HTTPException(status_code=400, detail="Failed to create employee")
-        return response.data[0]
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+@router.get("/", response_model=list[EmployeeResponse])
+def employees(user: User):
+    return scoped("employees", user, column="id").order("first_name").execute().data
 
-@router.get("/{emp_id}", response_model=dict)
-def get_employee(emp_id: int):
-    try:
-        # Using 'id' as per schema
-        response = supabase.table("employees").select("*").eq("id", emp_id).execute()
-        if not response.data:
-            raise HTTPException(status_code=404, detail="Employee not found")
-        return response.data[0]
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
 
-@router.put("/{emp_id}", response_model=dict)
-def update_employee(emp_id: int, employee: EmployeeUpdate):
-    try:
-        update_data = employee.model_dump(exclude_unset=True)
-        response = supabase.table("employees").update(update_data).eq("id", emp_id).execute()
-        if not response.data:
-            raise HTTPException(status_code=404, detail="Employee not found or update failed")
-        return response.data[0]
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+@router.post("/", response_model=EmployeeResponse, status_code=201)
+def create(employee: EmployeeCreate, user: Admin):
+    return first(supabase.table("employees").insert(employee.model_dump(mode="json")).execute())
 
-@router.delete("/{emp_id}")
-def delete_employee(emp_id: int):
-    try:
-        response = supabase.table("employees").delete().eq("id", emp_id).execute()
-        # Supabase API doesn't always return data on delete, but we check if it didn't error
-        return {"message": "Employee deleted successfully"}
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+
+def own_id(user):
+    if user.employee_id is None:
+        raise HTTPException(404, "No employee profile linked")
+    return user.employee_id
+
+
+@router.get("/me", response_model=EmployeeResponse)
+def profile(user: User):
+    return get_employee(own_id(user), user)
+
+
+@router.patch("/me", response_model=EmployeeResponse)
+def update_profile(profile: ProfileUpdate, user: User):
+    return first(supabase.table("employees").update(changes(profile)).eq("id", own_id(user)).execute())
+
+
+@router.get("/{emp_id}", response_model=EmployeeResponse)
+def get_employee(emp_id: int, user: User):
+    return first(scoped("employees", user, emp_id, "id").limit(1).execute())
+
+
+@router.put("/{emp_id}", response_model=EmployeeResponse)
+def update(emp_id: int, employee: EmployeeUpdate, user: Admin):
+    return first(supabase.table("employees").update(changes(employee)).eq("id", emp_id).execute())
+
+
+@router.delete("/{emp_id}", status_code=204)
+def remove(emp_id: int, user: Admin):
+    first(supabase.table("employees").delete().eq("id", emp_id).execute())

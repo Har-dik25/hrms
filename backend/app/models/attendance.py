@@ -1,21 +1,16 @@
-from pydantic import BaseModel
-from typing import Optional
 from datetime import date, datetime
+from pydantic import BaseModel, ConfigDict, PositiveInt
 
-class AttendanceBase(BaseModel):
+
+class AttendanceCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    emp_id: PositiveInt
+
+
+class AttendanceResponse(BaseModel):
+    attendance_id: int
     emp_id: int
     attendance_date: date
-    check_in: Optional[datetime] = None
-    check_out: Optional[datetime] = None
-
-class AttendanceCreate(AttendanceBase):
-    pass
-
-class AttendanceUpdate(BaseModel):
-    check_out: Optional[datetime] = None
-
-class AttendanceResponse(AttendanceBase):
-    attendance_id: int
-
-    class Config:
-        from_attributes = True
+    check_in: datetime | None = None
+    check_out: datetime | None = None
+    status: str | None = None

@@ -1,29 +1,32 @@
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter
+
+from app.auth import User
+from app.common import first, scoped
 from app.db import supabase
 from app.models.performance import GoalCreate, GoalResponse
-from typing import List
-from fastapi.encoders import jsonable_encoder
+from app.routers.training import Progress
+from uuid import UUID
 
 router = APIRouter(prefix="/performance", tags=["Performance"])
 
-@router.get("/goals", response_model=List[dict])
-def get_goals(employee_id: int = None):
-    try:
-        query = supabase.table("goals").select("*")
-        if employee_id:
-            query = query.eq("employee_id", employee_id)
-        response = query.execute()
-        return response.data
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
 
-@router.post("/goals", response_model=dict)
-def create_goal(goal: GoalCreate):
-    try:
-        data = jsonable_encoder(goal)
-        response = supabase.table("goals").insert(data).execute()
-        if not response.data:
-             raise HTTPException(status_code=400, detail="Failed to create goal")
-        return response.data[0]
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+@router.get("/goals", response_model=list[GoalResponse])
+def goals(user: User, employee_id: int | None = None):
+    return scoped("goals", user, employee_id).order("due_date").execute().data
+
+
+@router.post("/goals", response_model=GoalResponse, status_code=201)
+def create(goal: GoalCreate, user: User):
+    user.scope(goal.employee_id)
+    return first(supabase.table("goals").insert(goal.model_dump(mode="json")).execute())
+
+
+@router.put("/goals/{goal_id}", response_model=GoalResponse)
+def update(goal_id: UUID, progress: Progress, user: User):
+    percent = progress.progress_percent
+    values = {"progress_percent": percent,
+              "status": "Completed" if percent == 100 else "In Progress" if percent else "Not Started"}
+    query = supabase.table("goals").update(values).eq("id", str(goal_id))
+    if not user.admin:
+        query = query.eq("employee_id", user.scope())
+    return first(query.execute())
