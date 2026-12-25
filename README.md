@@ -1,6 +1,6 @@
 # HRMS
 
-React, FastAPI and Supabase in one repository. The production web service serves the React bundle and the /api endpoints on the same origin. See [frontend and backend change lists](CHANGES.md).
+React, FastAPI and Supabase in one repository. The frontend runs on Vercel and forwards /api requests to Render. See [frontend and backend change lists](CHANGES.md).
 
 ## Supabase setup
 
@@ -37,12 +37,19 @@ npm run dev
 
 Open http://localhost:5173. Vite proxies /api to port 8000. For a single process, build the frontend and restart FastAPI, then open http://127.0.0.1:8000.
 
-## Deploy to Render
+## Deploy the API on Render and the UI on Vercel
+
+1. Set up Supabase as described above. On the existing Render Python service, connect Har-dik25/hrms on main. Use backend as the root directory, set the build command to `pip install -r requirements.txt`, and the start command to `uvicorn app.main:app --host 0.0.0.0 --port $PORT`. Set SUPABASE_URL and SUPABASE_SERVICE_KEY only on Render, and set the health path to /health.
+2. Confirm https://hrms-backend-z496.onrender.com/health returns healthy and /api/session returns 401 without authentication. If the service hostname changes, update [frontend/vercel.json](frontend/vercel.json) before deploying.
+3. Connect the same main branch on Vercel. Select frontend as the root directory, Vite as the framework and dist as the output directory. Set VITE_SUPABASE_URL and VITE_SUPABASE_KEY for production using the Supabase project URL and public publishable key. Never use the server key for these variables.
+4. Update Supabase Auth's site URL and add https://YOUR-VERCEL-HOST/reset-password to the redirect allowlist. Verify direct page refreshes, session isolation and password recovery. See [Vercel rewrites](https://vercel.com/docs/rewrites).
+
+## Alternative: one Docker service on Render
 
 1. Connect this repo's main branch as a [new Blueprint](https://dashboard.render.com/blueprints/new). Review [render.yaml](render.yaml). It defines one Docker web service with /health for liveness.
 2. Enter SUPABASE_URL and VITE_SUPABASE_KEY (public publishable or legacy anon key) for the frontend build. Set SUPABASE_SERVICE_KEY to the private server key for FastAPI. Leave HR_TIMEZONE at Asia/Kolkata or select the company's IANA timezone. The UI displays INR. Rebuild when public settings change.
 3. Verify the generated host and add it to Supabase Auth redirects. Test /health, a direct /dashboard reload, login and password recovery. Check permissions with two different employee accounts, an unlinked account and an administrator. Test private proof uploads and a CSV export with non-sensitive data before enabling production use.
-4. Retire old deployments separately. Do not delete the old repository until its branches, issues, releases, integrations and deployment settings have been reviewed. The merge preserves Git history, not these settings.
+4. Retire old deployments separately. The merge preserves Git history, not repository settings.
 
 ## Checks
 

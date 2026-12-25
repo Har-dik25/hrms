@@ -21,7 +21,7 @@ Compared with backend d42005d and frontend a97aed5. Both original main branches 
 ## Before production
 
 - [ ] Back up and test a staging migration, verify existing data, grants and Storage policies, link verified users and configure Auth redirects.
-- [ ] Provision the Render service with Supabase settings. Test email delivery, account lifecycle, uploads, API isolation and recovery on the deployed host.
+- [ ] Configure the Render API and Vercel frontend with their respective Supabase settings. Test email delivery, account lifecycle, uploads, API isolation and recovery on the deployed hosts.
 - [ ] Confirm payroll, currency, leave entitlement and timekeeping rules. Leave decisions currently update request status only; leave balances are maintained externally. Review employee deletion and data retention requirements.
 - [ ] Review HR data access logs, backups, alerts and request limits. Add pagination for large organizations before reaching the Supabase row limit.
 
