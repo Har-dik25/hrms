@@ -19,6 +19,9 @@ export function initials(name) {
 }
 
 export function errorMessage(error) {
+  if (error.config?.url === '/session' && error.response?.status === 404) {
+    return 'The HRMS API is missing its session endpoint. Please contact your administrator.'
+  }
   const detail = error.response?.data?.detail
   if (Array.isArray(detail)) return detail.map(item => item.msg).join('. ')
   return typeof detail === 'string' ? detail : 'Could not reach the service. Please try again.'

@@ -65,5 +65,15 @@ test('password reset and login error', async ({ page }) => {
   await page.getByLabel('Work email').fill('test@example.org')
   await page.getByLabel('Password',{exact:true}).fill('test')
   await page.getByRole('button',{name:'Sign in'}).click()
-  await expect(page.getByRole('alert')).toBeVisible()
+  await expect(page.getByRole('alert')).toHaveText('Invalid login credentials')
+})
+
+test('unreachable auth service does not report a bad password', async ({ page }) => {
+  await page.route('https://testing.supabase.co/**', route => route.abort('namenotresolved'))
+  await page.goto('/login')
+  await page.getByLabel('Work email').fill('test@example.org')
+  await page.getByLabel('Password',{exact:true}).fill('test')
+  await page.getByRole('button',{name:'Sign in'}).click()
+  await expect(page.getByRole('alert')).toContainText('sign-in service is unreachable')
+  await expect(page.getByRole('button',{name:'Sign in'})).toBeEnabled()
 })

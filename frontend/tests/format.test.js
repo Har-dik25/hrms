@@ -17,4 +17,6 @@ test('payroll preserves decimal strings for display', () => {
 test('validation messages and network failures are readable', () => {
   assert.equal(errorMessage({response:{data:{detail:[{msg:'Invalid date'}]}}}), 'Invalid date')
   assert.match(errorMessage(new Error()), /try again/)
+  assert.match(errorMessage({config:{url:'/session'},response:{status:404}}), /session endpoint/)
+  assert.equal(errorMessage({config:{url:'/employees/me'},response:{status:404,data:{detail:'No profile'}}}), 'No profile')
 })

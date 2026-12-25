@@ -47,7 +47,11 @@ export default function Login({ reset = false }) {
       if (mode === 'forgot') setMessage('Check your inbox for the reset link.')
       if (mode === 'register') setMessage('Check your email to confirm your account, then ask HR to link it.')
     } catch (err) {
-      setError(err.message)
+      const unreachable = err.name === 'AuthRetryableFetchError' ||
+        /failed to fetch|networkerror|load failed/i.test(err.message)
+      setError(unreachable
+        ? 'The sign-in service is unreachable. Try again later or contact HR if this continues.'
+        : err.message)
     } finally {
       setBusy(false)
     }
