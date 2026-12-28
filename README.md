@@ -40,7 +40,7 @@ Open http://localhost:5173. Vite proxies /api to port 8000. For a single process
 ## Deploy the API on Render and the UI on Vercel
 
 1. Set up Supabase as described above. On the existing Render Python service, connect Har-dik25/hrms on main. Use backend as the root directory, set the build command to `pip install -r requirements.txt`, and the start command to `uvicorn app.main:app --host 0.0.0.0 --port $PORT`. Set SUPABASE_URL and SUPABASE_SERVICE_KEY only on Render, and set the health path to /health.
-2. Confirm https://hrms-backend-z496.onrender.com/health returns healthy and /api/session returns 401 without authentication. If the service hostname changes, update [frontend/vercel.json](frontend/vercel.json) before deploying.
+2. Confirm https://hrms-backend-z496.onrender.com/health returns healthy, /api/ready returns ready (database and employee link column accessible), and /api/session returns 401 without authentication. If the service hostname changes, update [frontend/vercel.json](frontend/vercel.json) before deploying.
 3. Connect the same main branch on Vercel. Select frontend as the root directory, Vite as the framework and dist as the output directory. Set VITE_SUPABASE_URL and VITE_SUPABASE_KEY for production using the Supabase project URL and public publishable key. Never use the server key for these variables.
 4. Update Supabase Auth's site URL and add https://YOUR-VERCEL-HOST/reset-password to the redirect allowlist. Verify direct page refreshes, session isolation and password recovery. See [Vercel rewrites](https://vercel.com/docs/rewrites).
 

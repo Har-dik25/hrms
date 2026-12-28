@@ -34,6 +34,17 @@ class ApiTests(unittest.TestCase):
     def login(self, admin=False):
         app.dependency_overrides[current_user] = lambda: Principal(admin, 7)
 
+    def test_readiness_checks_schema_without_returning_records(self):
+        self.rows(employee)
+        self.assertEqual(self.client.get("/api/ready").json(), {"status": "ready"})
+        self.table.assert_called_once_with("employees")
+        self.query.select.assert_called_once_with("id,auth_user_id", head=True)
+        self.query.execute.side_effect = RuntimeError("sensitive information")
+        response = self.client.get("/api/ready")
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response.json(), {"detail": "Database unavailable"})
+        self.assertEqual(self.client.get("/health").status_code, 200)
+
     def test_protected(self):
         for path in ("employees/", "dashboard/stats", "recruitment/candidates", "attendance/7",
                      "leave/", "finance/expenses", "performance/goals", "payroll/", "assets/", "training/"):

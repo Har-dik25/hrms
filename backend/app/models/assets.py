@@ -3,7 +3,7 @@ from typing import Literal
 from uuid import UUID
 from pydantic import BaseModel, Field, PositiveInt
 
-Category = Literal["Laptop", "Monitor", "Phone", "Accessory", "Furniture"]
+Category = Literal["Laptop", "Monitor", "Phone", "Accessory", "Furniture", "Other"]
 Status = Literal["Available", "Assigned", "Maintenance", "Retired"]
 
 

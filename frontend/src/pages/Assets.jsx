@@ -30,7 +30,7 @@ export default function Assets() {
       state.reload()
     }}>
       <label>Asset name<input required name="name" defaultValue={edit.name} /></label>
-      <label>Category<select name="category" defaultValue={edit.category}>{['Laptop','Monitor','Phone','Accessory','Furniture'].map(c => <option key={c}>{c}</option>)}</select></label>
+      <label>Category<select name="category" defaultValue={edit.category}>{['Laptop','Monitor','Phone','Accessory','Furniture','Other'].map(c => <option key={c}>{c}</option>)}</select></label>
       <label>Serial number<input name="serial_number" defaultValue={edit.serial_number} /></label>
       <label>Purchase date<input name="purchase_date" type="date" defaultValue={edit.purchase_date} /></label>
       <label>Assigned to<select name="assigned_to" defaultValue={edit.assigned_to ?? ''}>

@@ -10,6 +10,7 @@ from postgrest.exceptions import APIError
 from app.auth import User
 from app.common import now
 from app.config import settings
+from app.db import supabase
 from app.routers import (assets, attendance, dashboard, employees, finance, leave,
                          payroll, performance, recruitment, training)
 
@@ -38,6 +39,15 @@ async def database_error(request: Request, exc: APIError):
 @app.get("/health")
 def health():
     return {"status": "healthy"}
+
+
+@app.get("/api/ready")
+def ready():
+    try:
+        supabase.table("employees").select("id,auth_user_id", head=True).limit(1).execute()
+    except Exception:
+        raise HTTPException(503, "Database unavailable") from None
+    return {"status": "ready"}
 
 
 @app.get("/api/session")
